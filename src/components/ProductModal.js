@@ -1,8 +1,56 @@
-import { useState } from 'react';
-import { X, CheckCircle, Shield, Wrench, Award } from 'lucide-react';
+import { useMemo, useState, useEffect, useRef } from 'react';
+import { X, CheckCircle, Shield, Wrench, Award, ShoppingCart } from 'lucide-react';
+import { useCart } from '../contexts/CartContext';
 
 const ProductModal = ({ isOpen, onClose, product }) => {
-  const [selectedColor, setSelectedColor] = useState('#2563eb'); // Color azul por defecto
+  const [selectedColor, setSelectedColor] = useState('#2563eb');
+  const { addItem, getCartItem } = useCart();
+  const currency = useMemo(() => new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN' }), []);
+
+  // Track previous product/color key to detect changes
+  const prevKeyRef = useRef(null);
+
+  // Obtener cantidad actual en el carrito para este producto y color
+  const cartItem = useMemo(() => {
+    if (!product || !isOpen) return null;
+    return getCartItem(product.model, selectedColor);
+  }, [product, selectedColor, isOpen, getCartItem]);
+
+  // Key única para identificar cuando cambia producto/color
+  const currentKey = useMemo(() =>
+    product && isOpen ? `${product.model}-${selectedColor}` : null,
+    [product, selectedColor, isOpen]
+  );
+
+  // Calcular la cantidad desde el carrito
+  const cartQuantity = useMemo(() => {
+    if (!product || !isOpen) return 1;
+    const item = getCartItem(product.model, selectedColor);
+    return item ? item.quantity : 1;
+  }, [product, selectedColor, isOpen, getCartItem]);
+
+  // Inicializar cantidad desde el carrito
+  const [quantity, setQuantity] = useState(cartQuantity);
+
+  // Sincronizar cantidad cuando cambia el producto o color
+  // Solo actualizar si la key cambió (evita renders en cascada)
+  // Esta sincronización es necesaria para reflejar la cantidad del carrito en el modal
+  useEffect(() => {
+    if (currentKey && currentKey !== prevKeyRef.current) {
+      prevKeyRef.current = currentKey;
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setQuantity(cartQuantity);
+    }
+  }, [currentKey, cartQuantity]); // Sincronizar cuando cambia el producto/color o la cantidad en carrito
+
+  const handleAddToCart = () => {
+    if (product && typeof product.price === 'number') {
+      // Usar updateMode = true para actualizar la cantidad en lugar de sumar
+      addItem(product, quantity, selectedColor, true);
+      // Opcional: cerrar el modal después de agregar
+      // onClose();
+    }
+  };
 
   const colors = [
     { name: 'Azul', value: '#2563eb' },
@@ -184,6 +232,52 @@ const ProductModal = ({ isOpen, onClose, product }) => {
 
               {/* Right Column - Specifications and Details */}
               <div>
+                {/* Pricing and Quantity */}
+                {typeof product.price === 'number' && (
+                  <div className="mb-6 bg-white p-6 rounded-xl shadow-lg">
+                    {cartItem && (
+                      <div className="mb-4 p-3 bg-blue-50 border border-blue-200 rounded-lg">
+                        <div className="flex items-center justify-between">
+                          <span className="text-sm font-medium text-blue-900">
+                            En el carrito:
+                          </span>
+                          <span className="text-lg font-bold text-blue-700">
+                            {cartItem.quantity} {cartItem.quantity === 1 ? 'unidad' : 'unidades'}
+                          </span>
+                        </div>
+                      </div>
+                    )}
+                    <div className="flex items-end justify-between">
+                      <div>
+                        <div className="text-sm text-slate-500">Precio de referencia</div>
+                        <div className="text-2xl font-bold text-slate-900">{currency.format(product.price)}</div>
+                      </div>
+                      <div className="flex items-center gap-3">
+                        <label htmlFor="qty" className="text-sm text-slate-600">Cantidad</label>
+                        <input
+                          id="qty"
+                          type="number"
+                          min={1}
+                          max={99}
+                          value={quantity}
+                          onChange={(e) => setQuantity(Math.max(1, Math.min(99, Number(e.target.value) || 1)))}
+                          className="w-20 px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-forte-secondary-500"
+                        />
+                      </div>
+                    </div>
+                    <div className="mt-4 flex items-center justify-between border-t pt-4">
+                      <div className="text-slate-600">Total estimado</div>
+                      <div className="text-xl font-bold text-forte-primary-700">{currency.format(product.price * quantity)}</div>
+                    </div>
+                    <button
+                      onClick={handleAddToCart}
+                      className="mt-4 w-full bg-forte-primary-600 hover:bg-forte-primary-700 text-white font-semibold py-3 rounded-lg transition-colors flex items-center justify-center space-x-2"
+                    >
+                      <ShoppingCart className="w-5 h-5" />
+                      <span>{cartItem ? 'Actualizar en carrito' : 'Agregar al carrito'}</span>
+                    </button>
+                  </div>
+                )}
                 {/* Description */}
                 <div className="mb-6">
                   <h3 className="text-xl font-bold text-gray-900 mb-3">Descripción</h3>
