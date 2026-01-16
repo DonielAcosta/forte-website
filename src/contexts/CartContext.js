@@ -1,4 +1,10 @@
-import { createContext, useContext, useState, useCallback, useEffect } from 'react';
+import {
+  createContext,
+  useContext,
+  useState,
+  useCallback,
+  useEffect,
+} from 'react';
 
 const CartContext = createContext(null);
 
@@ -24,6 +30,7 @@ export const CartProvider = ({ children }) => {
         return JSON.parse(stored);
       }
     } catch (error) {
+      // eslint-disable-next-line no-console
       console.error('Error loading cart from localStorage:', error);
     }
     return [];
@@ -36,56 +43,70 @@ export const CartProvider = ({ children }) => {
     try {
       localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(items));
     } catch (error) {
+      // eslint-disable-next-line no-console
       console.error('Error saving cart to localStorage:', error);
     }
   }, [items]);
 
   // Función para obtener un item del carrito por model y color
-  const getCartItem = useCallback((model, selectedColor) => {
-    return items.find(item =>
-      item.model === model && item.selectedColor === selectedColor
-    );
-  }, [items]);
-
-  const addItem = useCallback((product, quantity = 1, selectedColor = '#2563eb', updateMode = false) => {
-    setItems(prev => {
-      const itemId = getItemId(product.model, selectedColor);
-      const existingIndex = prev.findIndex(
-        item => item.model === product.model && item.selectedColor === selectedColor
+  const getCartItem = useCallback(
+    (model, selectedColor) => {
+      return items.find(
+        item => item.model === model && item.selectedColor === selectedColor
       );
+    },
+    [items]
+  );
 
-      if (existingIndex >= 0) {
-        const updated = [...prev];
-        // Si updateMode es true, reemplaza la cantidad; si no, suma
-        updated[existingIndex].quantity = updateMode
-          ? quantity
-          : updated[existingIndex].quantity + quantity;
-        return updated;
-      }
+  const addItem = useCallback(
+    (product, quantity = 1, selectedColor = '#2563eb', updateMode = false) => {
+      setItems(prev => {
+        const itemId = getItemId(product.model, selectedColor);
+        const existingIndex = prev.findIndex(
+          item =>
+            item.model === product.model && item.selectedColor === selectedColor
+        );
 
-      return [...prev, {
-        ...product,
-        quantity,
-        selectedColor,
-        id: itemId
-      }];
-    });
-    setIsOpen(true);
-  }, []);
+        if (existingIndex >= 0) {
+          const updated = [...prev];
+          // Si updateMode es true, reemplaza la cantidad; si no, suma
+          updated[existingIndex].quantity = updateMode
+            ? quantity
+            : updated[existingIndex].quantity + quantity;
+          return updated;
+        }
 
-  const removeItem = useCallback((id) => {
+        return [
+          ...prev,
+          {
+            ...product,
+            quantity,
+            selectedColor,
+            id: itemId,
+          },
+        ];
+      });
+      setIsOpen(true);
+    },
+    []
+  );
+
+  const removeItem = useCallback(id => {
     setItems(prev => prev.filter(item => item.id !== id));
   }, []);
 
-  const updateQuantity = useCallback((id, quantity) => {
-    if (quantity <= 0) {
-      removeItem(id);
-      return;
-    }
-    setItems(prev =>
-      prev.map(item => item.id === id ? { ...item, quantity } : item)
-    );
-  }, [removeItem]);
+  const updateQuantity = useCallback(
+    (id, quantity) => {
+      if (quantity <= 0) {
+        removeItem(id);
+        return;
+      }
+      setItems(prev =>
+        prev.map(item => (item.id === id ? { ...item, quantity } : item))
+      );
+    },
+    [removeItem]
+  );
 
   const clearCart = useCallback(() => {
     setItems([]);
@@ -96,7 +117,7 @@ export const CartProvider = ({ children }) => {
   }, [items]);
 
   const getTotalPrice = useCallback(() => {
-    return items.reduce((sum, item) => sum + (item.price * item.quantity), 0);
+    return items.reduce((sum, item) => sum + item.price * item.quantity, 0);
   }, [items]);
 
   const value = {
@@ -109,7 +130,7 @@ export const CartProvider = ({ children }) => {
     clearCart,
     getTotalItems,
     getTotalPrice,
-    getCartItem
+    getCartItem,
   };
 
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>;
